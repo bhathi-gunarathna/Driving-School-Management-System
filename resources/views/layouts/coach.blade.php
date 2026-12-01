@@ -7,6 +7,10 @@
 
     <title>@yield('title', 'Coach Portal') | {{ $schoolSettings->school_name ?: 'Driving School' }}</title>
 
+    <link rel="icon" type="{{ $schoolSettings->faviconMimeType() }}" href="{{ $schoolSettings->faviconUrl() }}">
+    <link rel="shortcut icon" href="{{ $schoolSettings->faviconUrl() }}">
+    <link rel="apple-touch-icon" href="{{ $schoolSettings->faviconUrl() }}">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -21,8 +25,9 @@
     <header class="sticky top-0 z-30 border-b border-white/10 bg-[#0f172a] text-white shadow-sm">
         <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
             <div class="flex items-center gap-3 min-w-0">
-                @if ($schoolSettings->logo_path)
-                    <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($schoolSettings->logo_path) }}"
+                @php($logoUrl = $schoolSettings->logoUrl())
+                @if ($logoUrl)
+                    <img src="{{ $logoUrl }}"
                          alt="{{ $schoolSettings->school_name ?: 'Driving School' }}"
                          class="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-1">
                 @else

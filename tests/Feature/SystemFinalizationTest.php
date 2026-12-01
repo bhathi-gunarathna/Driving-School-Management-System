@@ -167,6 +167,43 @@ class SystemFinalizationTest extends TestCase
         }
     }
 
+    public function test_uploaded_logo_and_versioned_favicon_are_served_with_missing_file_fallback(): void
+    {
+        Storage::fake('public');
+        $owner = $this->user('Owner');
+
+        Livewire::actingAs($owner)->test(SettingsEdit::class)
+            ->set('school_name', 'Ceylon Drive Academy')
+            ->set('timezone', 'Asia/Colombo')
+            ->set('currency', 'LKR')
+            ->set('date_format', 'd M Y')
+            ->set('receipt_prefix', 'CDA-REC')
+            ->set('student_number_prefix', 'CDA')
+            ->set('logo', UploadedFile::fake()->image('logo.png', 120, 60))
+            ->call('saveSettings')
+            ->assertHasNoErrors();
+
+        $settings = SystemSetting::firstOrFail();
+        $firstVersion = $settings->brandingVersion();
+        $this->assertNotNull($settings->logoUrl());
+        $this->assertStringContainsString('/branding/logo?v=' . $firstVersion, $settings->logoUrl());
+        $this->assertStringContainsString('/branding/favicon?v=' . $firstVersion, $settings->faviconUrl());
+
+        $this->get(route('branding.logo'))->assertOk();
+        $this->get(route('branding.favicon'))->assertOk();
+
+        // Sidebar displays the logo URL and favicon link
+        $this->actingAs($owner)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee($settings->logoUrl(), false)
+            ->assertSee($settings->faviconUrl(), false);
+
+        // Missing file on disk falls back gracefully without broken image links
+        Storage::disk('public')->delete($settings->logo_path);
+        $this->assertNull($settings->fresh()->logoUrl());
+        $this->get(route('branding.logo'))->assertNotFound();
+    }
+
     private function user(string $role, string $name = 'System Test User'): User
     {
         $user = User::factory()->create(['name' => $name, 'is_active' => true]);

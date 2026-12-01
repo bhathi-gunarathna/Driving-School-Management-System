@@ -154,6 +154,10 @@ class StudentPaymentsTest extends TestCase
             ->assertSee('LKR 250,000.00')
             ->assertSee('LKR 350,000.00')
             ->assertSee('LKR 0.00');
+
+        $this->actingAs($owner)->get(route('admin.payments.receipt', $secondPayment))
+            ->assertOk()
+            ->assertSee('<title>Payment Receipt - ' . $secondPayment->receipt_number . '</title>', false);
     }
 
     private function owner(): User

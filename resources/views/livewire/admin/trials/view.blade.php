@@ -36,8 +36,9 @@
             <h1 class="text-xl font-bold">{{ $school->school_name ?: config('app.name') }}</h1>
             <p class="text-xs">{{ $school->address }} &middot; {{ $school->contact_number }} &middot; {{ $school->email }}</p>
         </div>
-        @if($school->logo_path)
-            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($school->logo_path) }}" alt="School logo" class="h-14 max-w-40 object-contain">
+        @php($trialLogoUrl = $school->logoUrl())
+        @if($trialLogoUrl)
+            <img src="{{ $trialLogoUrl }}" alt="School logo" class="h-14 max-w-40 object-contain">
         @endif
     </header>
 

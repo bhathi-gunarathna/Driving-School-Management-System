@@ -5,7 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>@yield('title', 'Dashboard') | {{ $schoolSettings->school_name ?: 'Driving School Management' }}</title>
+    <title>{{ $title ?? ($pageTitle . ' | ' . ($schoolSettings->school_name ?: 'Driving School Management')) }}</title>
+
+    <link rel="icon" type="{{ $schoolSettings->faviconMimeType() }}" href="{{ $schoolSettings->faviconUrl() }}">
+    <link rel="shortcut icon" href="{{ $schoolSettings->faviconUrl() }}">
+    <link rel="apple-touch-icon" href="{{ $schoolSettings->faviconUrl() }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -74,8 +78,9 @@
             {{-- Brand Header --}}
             <div class="flex h-18 shrink-0 items-center justify-between border-b border-white/10 px-5">
                 <a href="{{ route('admin.dashboard') }}" class="flex min-w-0 items-center gap-3">
-                    @if ($schoolSettings->logo_path)
-                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($schoolSettings->logo_path) }}"
+                    @php($logoUrl = $schoolSettings->logoUrl())
+                    @if ($logoUrl)
+                        <img src="{{ $logoUrl }}"
                              alt="{{ $schoolSettings->school_name ?: 'Driving School' }}"
                              class="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-1">
                     @else

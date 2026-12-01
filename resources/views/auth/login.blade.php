@@ -1,3 +1,10 @@
+@php
+    try {
+        $schoolSettings = \App\Models\SystemSetting::current();
+    } catch (\Throwable) {
+        $schoolSettings = new \App\Models\SystemSetting();
+    }
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 
@@ -5,7 +12,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Sign In | Driving School Management</title>
+    <title>Sign In | {{ $schoolSettings->school_name ?: 'Driving School Management' }}</title>
+
+    <link rel="icon" type="{{ $schoolSettings->faviconMimeType() }}" href="{{ $schoolSettings->faviconUrl() }}">
+    <link rel="shortcut icon" href="{{ $schoolSettings->faviconUrl() }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,11 +28,16 @@
 
     <div class="w-full max-w-md">
         <div class="mb-8 text-center">
-            <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172554] text-lg font-bold text-white shadow-sm">
-                DS
-            </div>
+            @php($loginLogoUrl = $schoolSettings->logoUrl())
+            @if ($loginLogoUrl)
+                <img src="{{ $loginLogoUrl }}" alt="{{ $schoolSettings->school_name ?: 'Driving School' }}" class="mx-auto mb-4 h-14 max-w-44 object-contain">
+            @else
+                <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172554] text-lg font-bold text-white shadow-sm">
+                    {{ strtoupper(substr($schoolSettings->school_name ?: 'DS', 0, 2)) }}
+                </div>
+            @endif
             <h1 class="text-2xl font-bold tracking-tight text-[#0F172A]">
-                Driving School
+                {{ $schoolSettings->school_name ?: 'Driving School' }}
             </h1>
             <p class="mt-1 text-sm text-slate-500">
                 Sign in to your Management System

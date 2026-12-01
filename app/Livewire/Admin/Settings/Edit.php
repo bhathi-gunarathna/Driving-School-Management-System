@@ -80,6 +80,10 @@ class Edit extends Component
                 }
                 $settings->save();
             });
+
+            if ($uploadedPath) {
+                $this->generateFaviconFromLogo($uploadedPath);
+            }
         } catch (Throwable $exception) {
             if ($uploadedPath) {
                 Storage::disk('public')->delete($uploadedPath);
@@ -89,6 +93,58 @@ class Edit extends Component
 
         session()->flash('success', 'System settings have been updated.');
         $this->redirectRoute('admin.settings.edit');
+    }
+
+    private function generateFaviconFromLogo(string $logoPath): void
+    {
+        if (! extension_loaded('gd')) {
+            return;
+        }
+
+        $disk = Storage::disk('public');
+        $raw = $disk->get($logoPath);
+        if (! is_string($raw) || $raw === '') {
+            return;
+        }
+
+        $source = @imagecreatefromstring($raw);
+        if (! $source) {
+            return;
+        }
+
+        $srcW = imagesx($source);
+        $srcH = imagesy($source);
+        if ($srcW < 1 || $srcH < 1) {
+            imagedestroy($source);
+            return;
+        }
+
+        $size = 32;
+        $canvas = imagecreatetruecolor($size, $size);
+        imagealphablending($canvas, false);
+        imagesavealpha($canvas, true);
+        $transparent = imagecolorallocatealpha($canvas, 0, 0, 0, 127);
+        imagefilledrectangle($canvas, 0, 0, $size, $size, $transparent);
+
+        $scale = min($size / $srcW, $size / $srcH);
+        $destW = max(1, (int) round($srcW * $scale));
+        $destH = max(1, (int) round($srcH * $scale));
+        $destX = (int) floor(($size - $destW) / 2);
+        $destY = (int) floor(($size - $destH) / 2);
+
+        imagealphablending($canvas, true);
+        imagecopyresampled($canvas, $source, $destX, $destY, 0, 0, $destW, $destH, $srcW, $srcH);
+
+        ob_start();
+        imagepng($canvas);
+        $pngData = ob_get_clean();
+
+        imagedestroy($canvas);
+        imagedestroy($source);
+
+        if (is_string($pngData) && $pngData !== '') {
+            $disk->put(SystemSetting::FAVICON_PATH, $pngData);
+        }
     }
 
     public function render()

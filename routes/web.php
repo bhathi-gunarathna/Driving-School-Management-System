@@ -51,11 +51,14 @@ use App\Livewire\Admin\Expenses\View as ViewExpense;
 use App\Livewire\Admin\Expenses\Categories as ExpenseCategories;
 use App\Livewire\Admin\Expenses\Reports as ExpenseReports;
 use App\Livewire\Notifications\Index as NotificationIndex;
+use App\Http\Controllers\BrandingController;
 use App\Http\Middleware\EnsureActiveCoach;
 
 
 // Public Routes
 Route::redirect('/', '/login');
+Route::get('/branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
+Route::get('/branding/favicon', [BrandingController::class, 'favicon'])->name('branding.favicon');
 
 
 // Authenticated Routes

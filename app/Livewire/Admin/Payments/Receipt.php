@@ -35,6 +35,6 @@ class Receipt extends Component
             'balanceAfter' => Money::fromCents($balanceAfterCents),
             'isPaidInFull' => $balanceAfterCents === 0,
             'schoolSettings' => SystemSetting::current(),
-        ])->layout('layouts.admin');
+        ])->layout('layouts.admin')->title('Payment Receipt - ' . $this->payment->receipt_number);
     }
 }
