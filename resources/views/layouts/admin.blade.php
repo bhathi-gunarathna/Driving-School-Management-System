@@ -12,7 +12,7 @@
     @livewireStyles
 </head>
 
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body class="bg-slate-50 text-slate-800 antialiased print:bg-white">
 
     @php($pageTitle = match (true) {
         request()->routeIs('admin.dashboard') => 'Dashboard',
@@ -59,7 +59,7 @@
     <div class="min-h-screen flex">
 
         {{-- Sidebar --}}
-        <aside class="hidden w-64 bg-slate-950 text-white flex-col fixed inset-y-0 left-0 z-40 lg:flex">
+        <aside class="hidden w-64 bg-slate-950 text-white flex-col fixed inset-y-0 left-0 z-40 lg:flex print:hidden">
 
             {{-- Logo --}}
             <div class="h-20 flex items-center px-6 border-b border-white/10">
@@ -236,10 +236,10 @@
 
 
         {{-- Main Content --}}
-        <div class="flex-1 ml-0 min-w-0 lg:ml-64">
+        <div class="flex-1 ml-0 min-w-0 lg:ml-64 print:ml-0">
 
             {{-- Topbar --}}
-            <header class="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 sticky top-0 z-30">
+            <header class="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-4 md:px-8 sticky top-0 z-30 print:hidden">
 
                 <div>
                     <h2 class="text-lg font-semibold">{{ $pageTitle }}</h2>
@@ -280,7 +280,7 @@
 
             </header>
 
-            <nav class="scrollbar-dark flex gap-2 overflow-x-auto bg-slate-950 px-4 py-2 text-xs text-white lg:hidden">
+            <nav class="scrollbar-dark flex gap-2 overflow-x-auto bg-slate-950 px-4 py-2 text-xs text-white lg:hidden print:hidden">
                 <a class="whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10" href="{{ route('admin.dashboard') }}">Dashboard</a>
                 @can('students.view_all')<a class="whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10" href="{{ route('admin.students.index') }}">Students</a>@endcan
                 @can('vehicle-categories.view')<a class="whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10" href="{{ route('admin.vehicle-categories.index') }}">Categories</a>@endcan
@@ -299,7 +299,7 @@
 
 
             {{-- Page Content --}}
-            <main class="flex-1 p-6 md:p-8">
+            <main class="flex-1 p-6 md:p-8 print:p-0">
 
                 {{ $slot }}
 

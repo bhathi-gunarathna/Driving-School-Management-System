@@ -114,6 +114,48 @@ class StudentPaymentsTest extends TestCase
         $this->assertSame(['225.13', '225.12'], $student->paymentPlan->installments()->pluck('planned_amount')->all());
     }
 
+    public function test_receipt_displays_formatted_financial_breakdown_and_payment_status_badges(): void
+    {
+        $owner = $this->owner();
+        $student = $this->student();
+        $service = app(StudentPaymentService::class);
+        $plan = $service->createPlan($student, 60000000, StudentPaymentPlan::TYPE_TWO_INSTALLMENTS);
+
+        $firstPayment = $service->recordPayment($plan->id, $owner, [
+            'amount' => '250000.00',
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'bank_transfer',
+            'reference_number' => 'REF-001',
+            'notes' => 'First installment',
+        ]);
+
+        $secondPayment = $service->recordPayment($plan->id, $owner, [
+            'amount' => '350000.00',
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'cash',
+        ]);
+
+        Livewire::actingAs($owner)->test(Receipt::class, ['payment' => $firstPayment])
+            ->assertSee($firstPayment->receipt_number)
+            ->assertSee('Partial Payment')
+            ->assertSee('LKR 600,000.00')
+            ->assertSee('LKR 0.00')
+            ->assertSee('LKR 250,000.00')
+            ->assertSee('LKR 350,000.00')
+            ->assertSee('REF-001')
+            ->assertSee('First installment')
+            ->assertSee('0771234567')
+            ->assertSee('Thank you for your payment.');
+
+        Livewire::actingAs($owner)->test(Receipt::class, ['payment' => $secondPayment])
+            ->assertSee($secondPayment->receipt_number)
+            ->assertSee('Paid')
+            ->assertSee('LKR 600,000.00')
+            ->assertSee('LKR 250,000.00')
+            ->assertSee('LKR 350,000.00')
+            ->assertSee('LKR 0.00');
+    }
+
     private function owner(): User
     {
         $user = User::factory()->create();

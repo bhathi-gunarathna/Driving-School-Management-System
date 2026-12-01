@@ -26,9 +26,14 @@ class Receipt extends Component
         $currentCents = Money::toCents((string) $this->payment->amount);
         $agreedCents = Money::toCents((string) $this->payment->paymentPlan->total_agreed_fee);
 
+        $balanceBeforeCents = max(0, $agreedCents - $previousCents);
+        $balanceAfterCents = max(0, $agreedCents - $previousCents - $currentCents);
+
         return view('livewire.admin.payments.receipt', [
-            'balanceBefore' => Money::fromCents(max(0, $agreedCents - $previousCents)),
-            'balanceAfter' => Money::fromCents(max(0, $agreedCents - $previousCents - $currentCents)),
+            'previousPayments' => Money::fromCents($previousCents),
+            'balanceBefore' => Money::fromCents($balanceBeforeCents),
+            'balanceAfter' => Money::fromCents($balanceAfterCents),
+            'isPaidInFull' => $balanceAfterCents === 0,
             'schoolSettings' => SystemSetting::current(),
         ])->layout('layouts.admin');
     }
