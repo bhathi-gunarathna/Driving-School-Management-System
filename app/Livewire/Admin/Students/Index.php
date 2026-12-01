@@ -72,7 +72,7 @@ class Index extends Component
         $inactiveStudents = Student::query()->where('status', Student::STATUS_INACTIVE)->count();
 
         $students = Student::query()
-            ->with('vehicleCategories')
+            ->with(['vehicleCategories', 'paymentPlan:id,student_id,payment_status'])
             ->when(trim($this->search) !== '', function ($query): void {
                 $search = '%'.trim($this->search).'%';
                 $query->where(function ($nestedQuery) use ($search): void {

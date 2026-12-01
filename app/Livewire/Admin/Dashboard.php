@@ -34,6 +34,8 @@ class Dashboard extends Component
         $recentPayments = collect();
         $receivedTotal = 0;
         $outstandingTotal = 0;
+        $todayIncome = 0;
+        $monthlyIncome = 0;
         $vehicleAlertsVisible = $user->hasRole('Owner') && $user->can('vehicles.view');
         $vehicleSummary = [
             'active_vehicles' => 0,
@@ -112,6 +114,10 @@ class Dashboard extends Component
             });
             $receivedTotal = StudentPayment::sum('amount');
             $outstandingTotal = StudentPaymentPlan::sum('outstanding_balance');
+            $todayIncome = StudentPayment::whereDate('payment_date', $today->toDateString())->sum('amount');
+            $monthlyIncome = StudentPayment::whereDate('payment_date', '>=', $today->startOfMonth()->toDateString())
+                ->whereDate('payment_date', '<=', $today->toDateString())
+                ->sum('amount');
             $recentPayments = StudentPayment::with('student')->orderByDesc('payment_date')->orderByDesc('id')->limit(6)->get();
         }
 
@@ -133,9 +139,22 @@ class Dashboard extends Component
             'expenseSummary' => $expenseSummary,
             'receivedTotal' => $receivedTotal,
             'outstandingTotal' => $outstandingTotal,
+            'todayIncome' => $todayIncome,
+            'monthlyIncome' => $monthlyIncome,
             'recentPayments' => $recentPayments,
             'dailyIncome' => $dailyIncome,
             'maxDailyIncome' => max(1, (float) $dailyIncome->max('income')),
+            'categoryBreakdown' => VehicleCategory::query()
+                ->withCount('students')
+                ->orderByDesc('students_count')
+                ->limit(6)
+                ->get(),
+            'recentTraining' => $user->can('training.view')
+                ? TrainingSession::with(['enrollment.student:id,full_name,student_number', 'enrollment.vehicleCategory:id,category_name'])
+                    ->latest('training_date')
+                    ->limit(5)
+                    ->get()
+                : collect(),
         ])->layout('layouts.admin');
     }
 }

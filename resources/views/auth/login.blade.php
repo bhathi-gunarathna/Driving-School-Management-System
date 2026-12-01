@@ -5,115 +5,90 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Login | Driving School Management</title>
+    <title>Sign In | Driving School Management</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="min-h-screen bg-gray-100 flex items-center justify-center">
+<body class="min-h-screen bg-[#F8FAFC] text-[#0F172A] antialiased flex items-center justify-center px-4 py-10">
 
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg p-8">
-
-        <div class="text-center mb-8">
-
-            <h1 class="text-2xl font-bold text-gray-900">
+    <div class="w-full max-w-md">
+        <div class="mb-8 text-center">
+            <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#172554] text-lg font-bold text-white shadow-sm">
+                DS
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-[#0F172A]">
                 Driving School
             </h1>
-
-            <p class="text-gray-500 mt-2">
-                Management System
+            <p class="mt-1 text-sm text-slate-500">
+                Sign in to your Management System
             </p>
-
         </div>
 
-        @if (session('status'))
-            <div role="status" class="mb-5 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                {{ session('status') }}
-            </div>
-        @endif
+        <div class="saas-card p-6 sm:p-8">
+            @if (session('status'))
+                <div role="status" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+                    {{ session('status') }}
+                </div>
+            @endif
 
-        <form method="POST" action="{{ route('login') }}">
+            <form method="POST" action="{{ route('login') }}" class="space-y-5">
+                @csrf
 
-            @csrf
-
-            <div class="mb-5">
-
-                <label class="block text-sm font-medium mb-2">
-                    Email Address
-                </label>
-
-                <input
-                    type="email"
-                    name="email"
-                    value="{{ old('email') }}"
-                    required
-                    autofocus
-                    class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="Enter your email"
-                >
-
-                @error('email')
-                    <p class="text-red-500 text-sm mt-2">
-                        {{ $message }}
-                    </p>
-                @enderror
-
-            </div>
-
-            <div class="mb-5">
-
-                <label class="block text-sm font-medium mb-2">
-                    Password
-                </label>
-
-                <input
-                    type="password"
-                    name="password"
-                    required
-                    class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="Enter your password"
-                >
-
-                @error('password')
-                    <p class="text-red-500 text-sm mt-2">
-                        {{ $message }}
-                    </p>
-                @enderror
-
-            </div>
-
-            <div class="flex items-center justify-between mb-6">
-
-                <label class="flex items-center gap-2 text-sm">
-
+                <div>
+                    <label for="login-email" class="saas-label">Email Address</label>
                     <input
-                        type="checkbox"
-                        name="remember"
-                        class="rounded border-gray-300"
+                        id="login-email"
+                        type="email"
+                        name="email"
+                        value="{{ old('email') }}"
+                        required
+                        autofocus
+                        autocomplete="email"
+                        class="saas-input"
+                        placeholder="you@drivingschool.lk"
                     >
+                    @error('email')
+                        <p class="saas-error">{{ $message }}</p>
+                    @enderror
+                </div>
 
-                    Remember me
+                <div>
+                    <label for="login-password" class="saas-label">Password</label>
+                    <input
+                        id="login-password"
+                        type="password"
+                        name="password"
+                        required
+                        autocomplete="current-password"
+                        class="saas-input"
+                        placeholder="Enter your password"
+                    >
+                    @error('password')
+                        <p class="saas-error">{{ $message }}</p>
+                    @enderror
+                </div>
 
-                </label>
+                <div class="flex items-center justify-between text-sm">
+                    <label class="flex items-center gap-2 text-slate-600 cursor-pointer">
+                        <input type="checkbox" name="remember" class="h-4 w-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]">
+                        <span>Remember me</span>
+                    </label>
 
-                <a
-                    href="{{ route('password.request') }}"
-                    class="text-sm text-blue-600 hover:underline"
-                >
-                    Forgot Password?
-                </a>
+                    <a href="{{ route('password.request') }}" class="font-medium text-[#2563EB] hover:underline">
+                        Forgot Password?
+                    </a>
+                </div>
 
-            </div>
-
-            <button
-                type="submit"
-                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition"
-            >
-                Sign In
-            </button>
-
-        </form>
-
+                <button type="submit" class="saas-btn-primary w-full py-3">
+                    Sign In
+                </button>
+            </form>
+        </div>
     </div>
 
 </body>

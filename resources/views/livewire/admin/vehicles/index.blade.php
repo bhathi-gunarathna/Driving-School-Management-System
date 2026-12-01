@@ -1,85 +1,100 @@
-<div class="space-y-7">
-    @if (session()->has('success'))
-        <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-700">{{ session('success') }}</div>
-    @endif
-
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-slate-900">Vehicle Management</h1>
-            <p class="mt-1 text-sm text-slate-500">Manage fleet records, categories, and document expiry dates.</p>
-        </div>
-        @can('vehicles.manage')
-            <a href="{{ route('admin.vehicles.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"><span aria-hidden="true" class="text-lg">+</span> Add Vehicle</a>
-        @endcan
-    </div>
+<div class="space-y-6">
+    <x-ui.page-header
+        title="Vehicle Management"
+        description="Manage fleet records, vehicle categories, and document expiry dates."
+        :breadcrumbs="[
+            ['label' => 'Dashboard', 'url' => route('admin.dashboard')],
+            ['label' => 'Vehicles'],
+        ]"
+    >
+        <x-slot:actions>
+            <a href="{{ route('admin.vehicles.expiry') }}" class="saas-btn-secondary">Document Expiry</a>
+            @can('vehicles.manage')
+                <a href="{{ route('admin.vehicles.create') }}" class="saas-btn-primary">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    <span>Add Vehicle</span>
+                </a>
+            @endcan
+        </x-slot:actions>
+    </x-ui.page-header>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        @foreach ([['Total Vehicles', $totalVehicles, 'text-slate-900'], ['Active', $activeVehicles, 'text-emerald-600'], ['In Maintenance', $maintenanceVehicles, 'text-amber-600'], ['Inactive', $inactiveVehicles, 'text-slate-500']] as [$label, $count, $color])
-            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p class="text-sm font-medium text-slate-500">{{ $label }}</p>
-                <p class="mt-3 text-3xl font-bold {{ $color }}">{{ $count }}</p>
-            </div>
-        @endforeach
+        <x-ui.kpi-card label="Total Vehicles" :value="$totalVehicles" tone="navy" />
+        <x-ui.kpi-card label="Active" :value="$activeVehicles" tone="success" />
+        <x-ui.kpi-card label="In Maintenance" :value="$maintenanceVehicles" tone="warning" />
+        <x-ui.kpi-card label="Inactive" :value="$inactiveVehicles" tone="info" />
     </div>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section class="saas-card overflow-hidden">
         <div class="flex flex-col gap-4 border-b border-slate-200 p-5 sm:p-6">
             <div>
-                <h2 class="font-bold text-slate-900">Vehicles</h2>
-                <p class="mt-1 text-xs text-slate-500">Search registration, chassis, engine, brand or model. Narrow results by status and category.</p>
+                <h2 class="text-base font-bold text-slate-900">Vehicles</h2>
+                <p class="mt-0.5 text-xs text-slate-500">Search registration, chassis, engine, brand or model. Narrow results by status and category.</p>
             </div>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 <label class="sr-only" for="vehicle-search">Search vehicles</label>
-                <input id="vehicle-search" type="search" wire:model.live.debounce.300ms="search" placeholder="Search vehicles…" class="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <input id="vehicle-search" type="search" wire:model.live.debounce.300ms="search" placeholder="Search vehicles…" class="saas-input py-2">
                 <label class="sr-only" for="vehicle-status-filter">Filter by status</label>
-                <select id="vehicle-status-filter" wire:model.live="statusFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select id="vehicle-status-filter" wire:model.live="statusFilter" class="saas-select py-2">
                     <option value="all">All statuses</option>
                     @foreach ($statuses as $status)<option value="{{ $status }}">{{ ucfirst($status) }}</option>@endforeach
                 </select>
                 <label class="sr-only" for="vehicle-category-filter">Filter by category</label>
-                <select id="vehicle-category-filter" wire:model.live="categoryFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <select id="vehicle-category-filter" wire:model.live="categoryFilter" class="saas-select py-2">
                     <option value="all">All categories</option>
                     @foreach ($categories as $category)<option value="{{ $category->id }}">{{ $category->category_code }} — {{ $category->category_name }}</option>@endforeach
                 </select>
             </div>
         </div>
 
-        <div wire:loading wire:target="search,statusFilter,categoryFilter" class="px-6 py-2 text-xs text-slate-400">Updating results…</div>
+        <div wire:loading wire:target="search,statusFilter,categoryFilter" class="border-b border-slate-100 bg-blue-50/40 px-6 py-2 text-xs font-medium text-[#2563EB]">
+            Updating results…
+        </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[920px] text-left">
-                <thead class="border-b border-slate-200 bg-slate-50">
+        <div class="saas-table-wrap">
+            <table class="saas-table min-w-[920px]">
+                <thead>
                     <tr>
-                        <th class="px-5 py-4 text-xs font-semibold uppercase text-slate-500">Vehicle</th>
-                        <th class="px-5 py-4 text-xs font-semibold uppercase text-slate-500">Category</th>
-                        <th class="px-5 py-4 text-xs font-semibold uppercase text-slate-500">Mileage</th>
-                        <th class="px-5 py-4 text-xs font-semibold uppercase text-slate-500">Insurance</th>
-                        <th class="px-5 py-4 text-xs font-semibold uppercase text-slate-500">Revenue License</th>
-                        <th class="px-5 py-4 text-xs font-semibold uppercase text-slate-500">Status</th>
-                        <th class="px-5 py-4 text-right text-xs font-semibold uppercase text-slate-500">Actions</th>
+                        <th class="saas-th">Vehicle</th>
+                        <th class="saas-th">Category</th>
+                        <th class="saas-th">Mileage</th>
+                        <th class="saas-th">Insurance</th>
+                        <th class="saas-th">Revenue License</th>
+                        <th class="saas-th">Status</th>
+                        <th class="saas-th text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($vehicles as $vehicle)
-                        <tr wire:key="vehicle-{{ $vehicle->id }}" class="hover:bg-slate-50">
-                            <td class="px-5 py-4">
-                                <p class="text-sm font-bold text-slate-900">{{ $vehicle->registration_number }}</p>
-                                <p class="mt-1 text-sm text-slate-500">{{ $vehicle->brand }} {{ $vehicle->model }}{{ $vehicle->manufacturing_year ? ' · '.$vehicle->manufacturing_year : '' }}</p>
+                        <tr wire:key="vehicle-{{ $vehicle->id }}" class="transition hover:bg-slate-50/80">
+                            <td class="saas-td">
+                                <a href="{{ route('admin.vehicles.view', $vehicle) }}" class="font-bold text-[#172554] hover:text-[#2563EB]">
+                                    {{ $vehicle->registration_number }}
+                                </a>
+                                <p class="mt-0.5 text-xs text-slate-500">{{ $vehicle->brand }} {{ $vehicle->model }}{{ $vehicle->manufacturing_year ? ' · ' . $vehicle->manufacturing_year : '' }}</p>
                             </td>
-                            <td class="px-5 py-4 text-sm text-slate-600">{{ $vehicle->vehicleCategory ? $vehicle->vehicleCategory->category_code.' — '.$vehicle->vehicleCategory->category_name : '—' }}</td>
-                            <td class="px-5 py-4 text-sm text-slate-600">{{ number_format((float) $vehicle->current_mileage, 1) }}</td>
-                            <td class="px-5 py-4 text-sm {{ $vehicle->insurance_expiry_date && $vehicle->insurance_expiry_date->lt(today()) ? 'text-red-600' : 'text-slate-600' }}">{{ $vehicle->insurance_expiry_date?->format('d M Y') ?? 'Not recorded' }}</td>
-                            <td class="px-5 py-4 text-sm {{ $vehicle->revenue_license_expiry_date && $vehicle->revenue_license_expiry_date->lt(today()) ? 'text-red-600' : 'text-slate-600' }}">{{ $vehicle->revenue_license_expiry_date?->format('d M Y') ?? 'Not recorded' }}</td>
-                            <td class="px-5 py-4">
-                                <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $vehicle->status === 'active' ? 'bg-emerald-50 text-emerald-700' : ($vehicle->status === 'maintenance' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600') }}">{{ ucfirst($vehicle->status) }}</span>
+                            <td class="saas-td">{{ $vehicle->vehicleCategory ? $vehicle->vehicleCategory->category_code . ' — ' . $vehicle->vehicleCategory->category_name : '—' }}</td>
+                            <td class="saas-td tabular-nums">{{ number_format((float) $vehicle->current_mileage, 1) }}</td>
+                            <td class="saas-td {{ $vehicle->insurance_expiry_date && $vehicle->insurance_expiry_date->lt(today()) ? 'font-semibold text-red-600' : 'text-slate-600' }}">
+                                {{ $vehicle->insurance_expiry_date?->format('d M Y') ?? 'Not recorded' }}
                             </td>
-                            <td class="px-5 py-4">
+                            <td class="saas-td {{ $vehicle->revenue_license_expiry_date && $vehicle->revenue_license_expiry_date->lt(today()) ? 'font-semibold text-red-600' : 'text-slate-600' }}">
+                                {{ $vehicle->revenue_license_expiry_date?->format('d M Y') ?? 'Not recorded' }}
+                            </td>
+                            <td class="saas-td">
+                                <x-ui.badge :variant="$vehicle->status === 'active' ? 'success' : ($vehicle->status === 'maintenance' ? 'warning' : 'neutral')" size="xs">
+                                    {{ ucfirst($vehicle->status) }}
+                                </x-ui.badge>
+                            </td>
+                            <td class="saas-td">
                                 <div class="flex flex-wrap items-center justify-end gap-2">
-                                    <a href="{{ route('admin.vehicles.view', $vehicle) }}" class="rounded-lg bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100">View</a>
+                                    <a href="{{ route('admin.vehicles.view', $vehicle) }}" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-blue-100">View</a>
                                     @can('vehicles.manage')
-                                        <a href="{{ route('admin.vehicles.edit', $vehicle) }}" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-200">Edit</a>
+                                        <a href="{{ route('admin.vehicles.edit', $vehicle) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Edit</a>
                                         @php($nextStatus = $vehicle->status === 'inactive' ? 'active' : 'inactive')
-                                        <button type="button" wire:click="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')" wire:confirm="Set {{ $vehicle->registration_number }} to {{ $nextStatus }}?" wire:loading.attr="disabled" wire:target="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')" class="rounded-lg px-3 py-2 text-xs font-medium {{ $nextStatus === 'active' ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-red-50 text-red-700 hover:bg-red-100' }} disabled:opacity-50">
+                                        <button type="button" wire:click="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')" wire:confirm="Set {{ $vehicle->registration_number }} to {{ $nextStatus }}?" wire:loading.attr="disabled" wire:target="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')" class="rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer {{ $nextStatus === 'active' ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-red-50 text-red-700 hover:bg-red-100' }} disabled:opacity-50">
                                             <span wire:loading.remove wire:target="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')">Set {{ ucfirst($nextStatus) }}</span>
                                             <span wire:loading wire:target="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')">Saving…</span>
                                         </button>
@@ -88,11 +103,16 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="px-6 py-16 text-center"><p class="font-semibold text-slate-800">No vehicles found</p><p class="mt-2 text-sm text-slate-500">Try changing the search or filters, or register a vehicle.</p></td></tr>
+                        <tr>
+                            <td colspan="7">
+                                <x-ui.empty-state title="No vehicles found" description="Try changing the search or filters, or register a vehicle." />
+                            </td>
+                        </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div class="border-t border-slate-200 px-6 py-5">{{ $vehicles->links() }}</div>
+
+        <div class="border-t border-slate-200 px-6 py-4">{{ $vehicles->links() }}</div>
     </section>
 </div>
