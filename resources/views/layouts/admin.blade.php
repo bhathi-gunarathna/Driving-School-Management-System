@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>{{ $title ?? ($pageTitle . ' | ' . ($schoolSettings->school_name ?: 'Driving School Management')) }}</title>
+    <title>{{ $title ?? (($pageTitle ?? 'Driving School Management') . ' | ' . ($schoolSettings->school_name ?: 'Driving School Management')) }}</title>
 
     <link rel="icon" type="{{ $schoolSettings->faviconMimeType() }}" href="{{ $schoolSettings->faviconUrl() }}">
     <link rel="shortcut icon" href="{{ $schoolSettings->faviconUrl() }}">
@@ -27,6 +27,7 @@
         request()->routeIs('notifications.index') => 'Notifications',
         request()->routeIs('admin.settings.*') => 'System Settings',
         request()->routeIs('admin.audit.*') => 'Audit Logs',
+        request()->routeIs('admin.backups.*') => 'Backup Management',
         request()->routeIs('admin.finance.overview') => 'Financial Overview',
         request()->routeIs('admin.finance.income') => 'Income Reports',
         request()->routeIs('admin.finance.outstanding') => 'Outstanding Payments',
@@ -275,10 +276,13 @@
                 @endif
 
                 {{-- System --}}
-                @if (auth()->user()->can('settings.manage') || auth()->user()->can('audit-logs.view'))
+                @if (auth()->user()->hasRole('Owner'))
                     <div>
                         <p class="sidebar-heading">System</p>
                         <div class="space-y-1">
+                            <a href="{{ route('admin.backups.index') }}" class="sidebar-link {{ request()->routeIs('admin.backups.*') ? 'sidebar-active' : '' }}">
+                                <span>Backup Management</span>
+                            </a>
                             @can('settings.manage')
                                 <a href="{{ route('admin.settings.edit') }}"
                                    class="sidebar-link {{ request()->routeIs('admin.settings.*') ? 'sidebar-active' : '' }}">

@@ -61,10 +61,10 @@ Do not run `migrate:fresh`, truncate tables, or reseed the Owner account on prod
 
 ## Scheduler and queue
 
-The application schedules `school:send-notifications` once daily at 08:00 in the configured application timezone. Configure the hosting cron to invoke Laravel's scheduler every minute:
+The application schedules `school:send-notifications` and checks the configured backup time once per minute. Configure the hosting cron to invoke Laravel's scheduler every minute. On cPanel, obtain the real project directory and PHP CLI binary from the hosting account; neither is available in this source checkout. Use this command with those actual values:
 
 ```cron
-* * * * * cd /srv/driving-school/current && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /ACTUAL/CPANEL/PROJECT/PATH && /ACTUAL/PHP/CLI artisan schedule:run >> /dev/null 2>&1
 ```
 
 Notifications use Laravel's database channel synchronously. No email/SMS integration or queue worker is required for this feature. If queued jobs are introduced later, configure and supervise a queue worker and restart it after releases.
@@ -76,6 +76,12 @@ Immediate per-user session revocation is supported when `SESSION_DRIVER=database
 Laravel's `file`, `cookie`, `array`, `memcached`, `redis`, and `dynamodb` session drivers do not expose a portable per-user delete operation through this application. With those drivers, password changes cannot immediately revoke all existing sessions; deactivated Coaches are denied access at their next Coach route request. Use database sessions in production when immediate revocation is required. Confirm the session table has been migrated before enabling this setting.
 
 ## Backups and recovery
+
+The application creates compressed SQL backups under `storage/app/private/backups/` using PDO streaming; it does not require `mysqldump`. Owner-triggered backups are available at **Admin → Backup Management**. Configure the daily time, timezone, enabled state, and retention there. Backups are GZIP-compressed, SHA-256 checksummed, and verified before download is enabled. Automated restore, file backups, encryption, and TeraBox upload are not implemented. The TeraBox official integration pages did not provide readable API documentation during implementation, so no endpoint or auth flow is assumed. The configured filesystem keeps these files outside `public/`; ensure cPanel serves only the Laravel `public/` directory and protects `storage/` at the web server level.
+
+For a manual restore, first download and independently verify the selected backup, then place the application in maintenance mode and restore into the intended database using a trusted MySQL client/hosting support. Take a fresh current database backup first. Do not import arbitrary SQL uploads through the application. Validate the restored app and records before reopening traffic.
+
+The app stores student photos/medical reports and expense/vehicle documents on the private local disk and the school logo on the public disk (`storage/app/public`). The current backup feature covers the database only; these file locations need a separate protected backup job for full recovery.
 
 1. Back up MySQL with a transaction-consistent dump and encrypt it at rest. Example (use a protected MySQL option file or secret manager rather than putting passwords in shell history):
 

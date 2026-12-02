@@ -52,6 +52,8 @@ use App\Livewire\Admin\Expenses\Categories as ExpenseCategories;
 use App\Livewire\Admin\Expenses\Reports as ExpenseReports;
 use App\Livewire\Notifications\Index as NotificationIndex;
 use App\Http\Controllers\BrandingController;
+use App\Http\Controllers\Admin\BackupDownloadController;
+use App\Livewire\Admin\Backups\Index as BackupIndex;
 use App\Http\Middleware\EnsureActiveCoach;
 
 
@@ -81,6 +83,8 @@ Route::middleware('auth')->group(function () {
 
             Route::middleware('permission:settings.manage')->get('/settings', EditSystemSettings::class)->name('settings.edit');
             Route::middleware('permission:audit-logs.view')->get('/audit-logs', AuditLogIndex::class)->name('audit.index');
+            Route::get('/backups', BackupIndex::class)->name('backups.index');
+            Route::get('/backups/{backup}/download', BackupDownloadController::class)->whereNumber('backup')->middleware('throttle:10,1')->name('backups.download');
 
             Route::prefix('finance')->name('finance.')->group(function () {
                 Route::middleware('permission:financial-reports.view')->group(function () {
