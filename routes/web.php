@@ -58,7 +58,19 @@ use App\Http\Middleware\EnsureActiveCoach;
 
 
 // Public Routes
-Route::redirect('/', '/login');
+Route::get('/', function () {
+    $user = request()->user();
+
+    if ($user?->hasRole('Owner') && Route::has('admin.dashboard')) {
+        return redirect()->route('admin.dashboard');
+    }
+
+    if ($user?->hasRole('Coach') && Route::has('coach.dashboard')) {
+        return redirect()->route('coach.dashboard');
+    }
+
+    return redirect()->route('login');
+});
 Route::get('/branding/logo', [BrandingController::class, 'logo'])->name('branding.logo');
 Route::get('/branding/favicon', [BrandingController::class, 'favicon'])->name('branding.favicon');
 

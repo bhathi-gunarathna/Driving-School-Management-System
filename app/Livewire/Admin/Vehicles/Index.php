@@ -54,6 +54,22 @@ class Index extends Component
         session()->flash('success', 'Vehicle status updated.');
     }
 
+    public function deleteVehicle(int $vehicleId): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasRole('Owner') && $user->can('vehicles.manage'), 403);
+        $this->resetValidation('deleteVehicle');
+        DB::transaction(function () use ($vehicleId): void {
+            $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicleId);
+            if ($vehicle->expenses()->exists() || $vehicle->documentRenewals()->exists()) {
+                $this->addError('deleteVehicle', 'This vehicle has expense or document renewal history and cannot be deleted. Set it to inactive to preserve those records.');
+                return;
+            }
+            $vehicle->delete();
+        });
+        if (! $this->getErrorBag()->has('deleteVehicle')) session()->flash('success', 'Vehicle deleted.');
+    }
+
     private function authorizeView(): void
     {
         $user = auth()->user();

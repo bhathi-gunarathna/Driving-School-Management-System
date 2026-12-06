@@ -12,12 +12,34 @@
         $faviconMime = 'image/x-icon';
     }
 
-    $dashboardUrl = route('login');
-    if (auth()->check()) {
-        if (auth()->user()->hasRole('Owner')) {
-            $dashboardUrl = route('admin.dashboard');
-        } elseif (auth()->user()->hasRole('Coach')) {
-            $dashboardUrl = route('coach.dashboard');
+    $dashboardRoute = null;
+    if (auth()->check() && auth()->user()->hasRole('Owner') && \Illuminate\Support\Facades\Route::has('admin.dashboard')) {
+        $dashboardRoute = 'admin.dashboard';
+    } elseif (auth()->check() && auth()->user()->hasRole('Coach') && \Illuminate\Support\Facades\Route::has('coach.dashboard')) {
+        $dashboardRoute = 'coach.dashboard';
+    }
+    $dashboardUrl = $dashboardRoute ? route($dashboardRoute) : route('login');
+
+    $safePreviousUrl = null;
+    $referer = request()->headers->get('referer');
+    if (is_string($referer) && $referer !== '') {
+        $parts = parse_url($referer);
+        $origin = isset($parts['scheme'], $parts['host'])
+            ? $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '')
+            : null;
+        $sameOrigin = $origin !== null && hash_equals(request()->getSchemeAndHttpHost(), $origin);
+        $refererPath = $parts['path'] ?? '/';
+        $currentPath = request()->getPathInfo();
+
+        if ($sameOrigin && $refererPath !== $currentPath) {
+            try {
+                app('router')->getRoutes()->match(\Illuminate\Http\Request::create($referer, 'GET'));
+                $safePreviousUrl = $referer;
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                // Unknown and unsupported referrer routes fall back to a dashboard.
+            } catch (\Throwable) {
+                // A malformed referrer is never used as a navigation target.
+            }
         }
     }
 @endphp
@@ -61,7 +83,7 @@
                         <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 10.5 12 3.75l8.25 6.75v9a.75.75 0 0 1-.75.75h-5.25v-6h-4.5v6H4.5a.75.75 0 0 1-.75-.75v-9Z"/></svg>
                         Back to Dashboard
                     </a>
-                    <a href="{{ $dashboardUrl }}" onclick="if (history.length > 1 && document.referrer && new URL(document.referrer).origin === window.location.origin) { history.back(); return false; }" class="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
+                    <a href="{{ $dashboardUrl }}" @if($safePreviousUrl) onclick="if (history.length > 1 && document.referrer === @js($safePreviousUrl)) { history.back(); return false; }" @endif class="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">
                         <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
                         Go Back
                     </a>

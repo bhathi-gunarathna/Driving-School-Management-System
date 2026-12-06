@@ -127,6 +127,9 @@
                                     @can('students.view_all')
                                         <a href="{{ route('admin.students.view', $student) }}" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#2563EB] transition hover:bg-blue-100">View</a>
                                     @endcan
+                                    @can('students.delete')
+                                        <button type="button" wire:click="askToDeleteStudent({{ $student->id }})" wire:loading.attr="disabled" title="Permanently delete student" aria-label="Permanently delete {{ $student->full_name }}" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">Delete</button>
+                                    @endcan
                                     @can('students.update')
                                         <a href="{{ route('admin.students.edit', $student) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">Edit</a>
                                         <button type="button"
@@ -168,4 +171,40 @@
             {{ $students->links() }}
         </div>
     </section>
+    @error('deleteStudent')
+        @if (!$deletingStudent)
+            <p role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</p>
+        @endif
+    @enderror
+
+    @if ($deletingStudent)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="delete-student-title" aria-describedby="delete-student-message">
+            <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-7">
+                <div class="flex items-start gap-4">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700" aria-hidden="true">
+                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 4h.01M10.3 4.9 2.8 18a1.5 1.5 0 0 0 1.3 2.2h15.8a1.5 1.5 0 0 0 1.3-2.2L13.3 4.9a1.5 1.5 0 0 0-3 0Z" /></svg>
+                    </div>
+                    <div>
+                        <h2 id="delete-student-title" class="text-lg font-bold text-slate-900">Permanently Delete Student?</h2>
+                        <p id="delete-student-message" class="mt-2 text-sm leading-6 text-slate-600">Are you sure you want to permanently delete this student and all associated enrollment, payment, training, trial history, and related records?<br><br>This action cannot be undone.</p>
+                    </div>
+                </div>
+
+                <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-sm text-slate-700">Full Name: <span class="font-semibold text-slate-900">{{ $deletingStudent->full_name }}</span></p>
+                    <p class="mt-1 text-sm text-slate-700">Registration Number: <code class="font-bold text-slate-900">{{ $deletingStudent->student_number }}</code></p>
+                </div>
+
+                @error('deleteStudent') <p role="alert" class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{{ $message }}</p> @enderror
+
+                <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <button type="button" wire:click="cancelStudentDeletion" wire:loading.attr="disabled" wire:target="confirmDeleteStudent,cancelStudentDeletion" class="saas-btn-secondary justify-center">No, Cancel</button>
+                    <button type="button" wire:click="confirmDeleteStudent" wire:loading.attr="disabled" wire:target="confirmDeleteStudent,cancelStudentDeletion" class="inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+                        <span wire:loading.remove wire:target="confirmDeleteStudent">Yes, Permanently Delete</span>
+                        <span wire:loading wire:target="confirmDeleteStudent">Deleting records…</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>

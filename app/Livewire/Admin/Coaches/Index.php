@@ -65,6 +65,29 @@ class Index extends Component
         session()->flash('success', 'Coach account status updated.');
     }
 
+    public function deleteCoach(int $coachId): void
+    {
+        $owner = auth()->user();
+        abort_unless($owner?->hasRole('Owner') && $owner->can('coaches.manage'), 403);
+        $this->resetValidation('deleteCoach');
+        DB::transaction(function () use ($coachId, $owner): void {
+            $coach = User::role('Coach')->lockForUpdate()->findOrFail($coachId);
+            abort_if((string) $coach->getKey() === (string) $owner->getAuthIdentifier(), 403, 'You cannot delete your own account.');
+            if ($coach->trainingAssignments()->exists()
+                || $coach->trainingSessions()->exists()
+                || $coach->recordedTrialResults()->exists()
+                || $coach->createdTrials()->exists()
+                || $coach->createdExpenses()->exists()
+                || \App\Models\StudentPayment::query()->where('received_by', $coach->getKey())->exists()
+                || \App\Models\TrialResultHistory::query()->where('changed_by', $coach->getKey())->exists()) {
+                $this->addError('deleteCoach', 'This coach has training, trial, or expense history and cannot be deleted. Deactivate the account to preserve history.');
+                return;
+            }
+            $coach->delete();
+        });
+        if (! $this->getErrorBag()->has('deleteCoach')) session()->flash('success', 'Coach deleted.');
+    }
+
     public function render()
     {
         $baseQuery = User::role('Coach');

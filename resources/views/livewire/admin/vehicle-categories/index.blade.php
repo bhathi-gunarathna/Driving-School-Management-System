@@ -88,6 +88,7 @@
                                     @endcan
                                     @can('vehicle-categories.manage')
                                         <a href="{{ route('admin.vehicle-categories.edit', $category) }}" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200">Edit</a>
+                                        <button type="button" wire:click="deleteCategory({{ $category->id }})" wire:confirm="Delete Record? Are you sure you want to delete {{ $category->category_name }}? This action may affect related information." wire:loading.attr="disabled" title="Delete category" aria-label="Delete {{ $category->category_name }}" class="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">Delete</button>
                                         <button type="button" wire:click="toggleActive({{ $category->id }})" wire:confirm="{{ $category->is_active ? 'Deactivate' : 'Activate' }} {{ $category->category_code }} — {{ $category->category_name }}?" wire:loading.attr="disabled" wire:target="toggleActive({{ $category->id }})" class="rounded-lg px-3 py-2 text-xs font-medium transition disabled:opacity-50 {{ $category->is_active ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }}">
                                             <span wire:loading.remove wire:target="toggleActive({{ $category->id }})">{{ $category->is_active ? 'Deactivate' : 'Activate' }}</span>
                                             <span wire:loading wire:target="toggleActive({{ $category->id }})">Saving…</span>
@@ -115,4 +116,5 @@
 
         <div class="border-t border-slate-200 px-6 py-5">{{ $categories->links() }}</div>
     </section>
+    @error('deleteCategory') <p role="alert" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ $message }}</p> @enderror
 </div>

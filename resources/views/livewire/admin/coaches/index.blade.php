@@ -325,6 +325,7 @@
                                         <span wire:loading.remove wire:target="toggleActive({{ $coach->id }})">{{ $coach->is_active ? 'Deactivate' : 'Activate' }}</span>
                                         <span wire:loading wire:target="toggleActive({{ $coach->id }})">Saving…</span>
                                     </button>
+                                    <button type="button" wire:click="deleteCoach({{ $coach->id }})" wire:confirm="Delete Record? Are you sure you want to delete {{ $coach->name }}? This action may affect related information." wire:loading.attr="disabled" title="Delete coach" aria-label="Delete {{ $coach->name }}" class="px-3 py-2 text-xs font-semibold rounded-lg text-red-700 bg-red-50 hover:bg-red-100 disabled:opacity-50">Delete</button>
                                     @endif
 
                                 </div>
@@ -394,4 +395,5 @@
 
     </div>
 
+    @error('deleteCoach') <p role="alert" class="mx-6 mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ $message }}</p> @enderror
 </div>

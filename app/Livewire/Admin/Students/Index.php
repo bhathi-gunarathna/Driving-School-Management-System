@@ -4,7 +4,9 @@ namespace App\Livewire\Admin\Students;
 
 use App\Models\Student;
 use App\Models\VehicleCategory;
+use App\Services\StudentDeletionService;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -17,6 +19,9 @@ class Index extends Component
     public string $statusFilter = 'all';
 
     public string $vehicleCategoryFilter = '';
+
+    #[Locked]
+    public ?int $studentBeingDeleted = null;
 
     public function mount(): void
     {
@@ -65,6 +70,52 @@ class Index extends Component
         session()->flash('success', 'Student status updated.');
     }
 
+    public function askToDeleteStudent(int $studentId): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasRole('Owner') && $user->can('students.delete'), 403);
+        $student = Student::query()->findOrFail($studentId);
+        $this->studentBeingDeleted = (int) $student->getKey();
+        $this->resetValidation('deleteStudent');
+    }
+
+    public function cancelStudentDeletion(): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasRole('Owner') && $user->can('students.delete'), 403);
+        $this->studentBeingDeleted = null;
+        $this->resetValidation('deleteStudent');
+    }
+
+    public function confirmDeleteStudent(): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasRole('Owner') && $user->can('students.delete'), 403);
+
+        $validated = $this->validate([
+            'studentBeingDeleted' => ['required', 'integer', 'exists:students,id'],
+        ]);
+        $student = Student::query()->findOrFail($validated['studentBeingDeleted']);
+
+        try {
+            $fileErrors = app(StudentDeletionService::class)->delete((int) $student->getKey());
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->addError('deleteStudent', $exception instanceof \RuntimeException
+                ? $exception->getMessage()
+                : 'The student could not be deleted. No database changes were committed.');
+            return;
+        }
+
+        $registrationNumber = $student->student_number;
+        $this->studentBeingDeleted = null;
+        $this->resetValidation();
+        $this->resetPage();
+        session()->flash('success', $fileErrors === []
+            ? "Student {$registrationNumber} and their associated records were permanently deleted."
+            : "Student {$registrationNumber} was deleted, but one or more uploaded files could not be removed. Contact an administrator.");
+    }
+
     public function render()
     {
         $totalStudents = Student::query()->count();
@@ -99,6 +150,7 @@ class Index extends Component
             'totalStudents' => $totalStudents,
             'activeStudents' => $activeStudents,
             'inactiveStudents' => $inactiveStudents,
+            'deletingStudent' => $this->studentBeingDeleted ? Student::query()->find($this->studentBeingDeleted) : null,
         ])->layout('layouts.admin');
     }
 }

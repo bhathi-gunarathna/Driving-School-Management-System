@@ -98,6 +98,7 @@
                                             <span wire:loading.remove wire:target="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')">Set {{ ucfirst($nextStatus) }}</span>
                                             <span wire:loading wire:target="setStatus({{ $vehicle->id }}, '{{ $nextStatus }}')">Saving…</span>
                                         </button>
+                                        <button type="button" wire:click="deleteVehicle({{ $vehicle->id }})" wire:confirm="Delete Record? Are you sure you want to delete vehicle {{ $vehicle->registration_number }}? This action may affect related information." wire:loading.attr="disabled" title="Delete vehicle" aria-label="Delete {{ $vehicle->registration_number }}" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">Delete</button>
                                     @endcan
                                 </div>
                             </td>
@@ -115,4 +116,5 @@
 
         <div class="border-t border-slate-200 px-6 py-4">{{ $vehicles->links() }}</div>
     </section>
+    @error('deleteVehicle') <p role="alert" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ $message }}</p> @enderror
 </div>

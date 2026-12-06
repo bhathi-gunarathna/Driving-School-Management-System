@@ -54,6 +54,22 @@ class Index extends Component
         session()->flash('success', 'Vehicle category status updated.');
     }
 
+    public function deleteCategory(int $categoryId): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->hasRole('Owner') && $user->can('vehicle-categories.manage'), 403);
+        $this->resetValidation('deleteCategory');
+        DB::transaction(function () use ($categoryId): void {
+            $category = VehicleCategory::query()->lockForUpdate()->findOrFail($categoryId);
+            if ($category->enrollments()->exists() || $category->vehicles()->exists()) {
+                $this->addError('deleteCategory', 'This category is referenced by enrollments or vehicles and cannot be deleted. Deactivate it to preserve historical records.');
+                return;
+            }
+            $category->delete();
+        });
+        if (! $this->getErrorBag()->has('deleteCategory')) session()->flash('success', 'Vehicle category deleted.');
+    }
+
     public function render()
     {
         $totalCategories = VehicleCategory::query()->count();

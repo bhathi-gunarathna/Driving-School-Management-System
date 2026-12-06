@@ -6,6 +6,16 @@ use App\Livewire\Admin\Students\Create;
 use App\Livewire\Admin\Students\Edit;
 use App\Livewire\Admin\Students\Index;
 use App\Models\Student;
+use App\Models\StudentPayment;
+use App\Models\StudentPaymentInstallment;
+use App\Models\StudentPaymentPlan;
+use App\Models\StudentVehicleCategory;
+use App\Models\TrainingCoachAssignment;
+use App\Models\TrainingSession;
+use App\Models\Trial;
+use App\Models\TrialCategoryResult;
+use App\Models\TrialParticipant;
+use App\Models\TrialResultHistory;
 use App\Models\User;
 use App\Models\VehicleCategory;
 use Database\Seeders\RolePermissionSeeder;
@@ -450,6 +460,169 @@ class StudentManagementTest extends TestCase
 
         $this->assertDatabaseHas('students', ['id' => $student->id, 'status' => 'inactive']);
         $this->assertSame(1, Student::query()->count());
+    }
+
+    /** @dataProvider studentDeletionHistoryCases */
+    public function test_owner_can_permanently_delete_student_and_only_owned_history(string $historyCase): void
+    {
+        Storage::fake('local');
+        $owner = $this->makeOwner();
+        $category = $this->makeCategory();
+        $student = $this->makeStudent();
+        $otherStudent = $this->makeStudent();
+        $otherStudent->vehicleCategories()->attach($category->id, [
+            'agreed_fee' => 800, 'required_training_hours' => 8, 'status' => 'active',
+        ]);
+        $otherEnrollment = StudentVehicleCategory::query()->where('student_id', $otherStudent->id)->firstOrFail();
+        $sharedPhoto = $this->fakePngUpload()->store('student-photos', 'local');
+        $medicalReport = $this->fakePngUpload()->store('medical-reports', 'local');
+        $student->update(['profile_photo_path' => $sharedPhoto, 'medical_report_path' => $medicalReport]);
+        $otherStudent->update(['profile_photo_path' => $sharedPhoto]);
+
+        $trial = null;
+        $this->createStudentHistory($historyCase, $student, $category, $owner, $trial);
+
+        $component = Livewire::actingAs($owner)->test(Index::class)
+            ->call('askToDeleteStudent', $student->id)
+            ->assertSee('Permanently Delete Student?')
+            ->assertSee('This action cannot be undone.')
+            ->assertSee($student->full_name)
+            ->assertSee($student->student_number)
+            ->assertSee('No, Cancel')
+            ->assertSee('Yes, Permanently Delete');
+
+        $this->assertDatabaseHas('students', ['id' => $student->id]);
+        $component->call('confirmDeleteStudent')->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('students', ['id' => $student->id]);
+        // A repeated/double submission has no locked target ID and cannot invoke the deletion again.
+        $component->call('confirmDeleteStudent')->assertHasErrors(['studentBeingDeleted']);
+        $this->assertDatabaseHas('students', ['id' => $otherStudent->id]);
+        $this->assertDatabaseHas('student_vehicle_categories', ['id' => $otherEnrollment->id, 'student_id' => $otherStudent->id]);
+        $this->assertDatabaseHas('vehicle_categories', ['id' => $category->id]);
+        $this->assertSame(0, StudentVehicleCategory::query()->where('student_id', $student->id)->count());
+        $this->assertSame(0, StudentPaymentPlan::query()->where('student_id', $student->id)->count());
+        $this->assertSame(0, StudentPayment::query()->where('student_id', $student->id)->count());
+        $this->assertSame(0, TrialParticipant::query()->where('student_id', $student->id)->count());
+        Storage::disk('local')->assertExists($sharedPhoto);
+        Storage::disk('local')->assertMissing($medicalReport);
+
+        if ($historyCase === 'all' || $historyCase === 'training') {
+            $this->assertSame(0, TrainingSession::query()->count());
+            $this->assertSame(0, TrainingCoachAssignment::query()->count());
+        }
+        if ($historyCase === 'all' || $historyCase === 'trial') {
+            $this->assertSame(0, TrialCategoryResult::query()->count());
+            $this->assertSame(0, TrialResultHistory::query()->count());
+            $this->assertNotNull($trial);
+            $this->assertDatabaseHas('trials', ['id' => $trial->id]);
+        }
+        if ($historyCase === 'all' || $historyCase === 'payment') {
+            $this->assertSame(0, StudentPaymentInstallment::query()->count());
+        }
+    }
+
+    public static function studentDeletionHistoryCases(): array
+    {
+        return [
+            'without history' => ['none'],
+            'with enrollment' => ['enrollment'],
+            'with payment history' => ['payment'],
+            'with training history' => ['training'],
+            'with trial history' => ['trial'],
+            'with all supported histories' => ['all'],
+        ];
+    }
+
+    public function test_no_cancel_closes_student_deletion_modal_without_deleting_records(): void
+    {
+        $owner = $this->makeOwner();
+        $category = $this->makeCategory();
+        $student = $this->makeStudent();
+        $student->vehicleCategories()->attach($category->id, [
+            'agreed_fee' => 1000, 'required_training_hours' => 10, 'status' => 'active',
+        ]);
+
+        Livewire::actingAs($owner)->test(Index::class)
+            ->call('askToDeleteStudent', $student->id)
+            ->assertSee('Permanently Delete Student?')
+            ->call('cancelStudentDeletion')
+            ->assertDontSee('Permanently Delete Student?');
+
+        $this->assertDatabaseHas('students', ['id' => $student->id]);
+        $this->assertDatabaseHas('student_vehicle_categories', ['student_id' => $student->id]);
+    }
+
+    private function createStudentHistory(string $historyCase, Student $student, VehicleCategory $category, User $owner, ?Trial &$trial): void
+    {
+        $needsEnrollment = in_array($historyCase, ['enrollment', 'training', 'trial', 'all'], true);
+        $enrollment = null;
+        if ($needsEnrollment) {
+            $student->vehicleCategories()->attach($category->id, [
+                'agreed_fee' => 1000, 'required_training_hours' => 10, 'status' => 'active',
+            ]);
+            $enrollment = StudentVehicleCategory::query()->where('student_id', $student->id)->firstOrFail();
+        }
+
+        if (in_array($historyCase, ['payment', 'all'], true)) {
+            $plan = StudentPaymentPlan::query()->create([
+                'student_id' => $student->id, 'total_agreed_fee' => 1000, 'plan_type' => StudentPaymentPlan::TYPE_TWO_INSTALLMENTS,
+                'number_of_installments' => 2, 'total_amount_paid' => 100, 'outstanding_balance' => 900,
+                'payment_status' => StudentPaymentPlan::STATUS_PARTIALLY_PAID,
+            ]);
+            StudentPaymentInstallment::query()->create(['payment_plan_id' => $plan->id, 'installment_number' => 1, 'planned_amount' => 500]);
+            StudentPayment::query()->create([
+                'student_id' => $student->id, 'payment_plan_id' => $plan->id, 'receipt_number' => 'RCPT-'.Str::upper(Str::random(12)),
+                'amount' => 100, 'payment_date' => today(), 'payment_method' => 'cash', 'received_by' => $owner->id,
+            ]);
+        }
+
+        if (in_array($historyCase, ['training', 'all'], true)) {
+            $coach = User::factory()->create();
+            $assignment = TrainingCoachAssignment::query()->create([
+                'student_vehicle_category_id' => $enrollment->id, 'coach_id' => $coach->id, 'assigned_by' => $owner->id,
+                'status' => 'active', 'assigned_at' => now(),
+            ]);
+            TrainingSession::query()->create([
+                'student_vehicle_category_id' => $enrollment->id, 'coach_id' => $coach->id, 'coach_assignment_id' => $assignment->id,
+                'training_date' => today(), 'duration_minutes' => 60, 'status' => 'completed',
+            ]);
+        }
+
+        if (in_array($historyCase, ['trial', 'all'], true)) {
+            $trial = Trial::query()->create([
+                'trial_number' => 'TR-'.Str::upper(Str::random(12)), 'trial_date' => today(), 'location' => 'Test Centre',
+                'status' => Trial::STATUS_COMPLETED, 'created_by' => $owner->id,
+            ]);
+            $participant = TrialParticipant::query()->create([
+                'trial_id' => $trial->id, 'student_id' => $student->id, 'status' => 'completed',
+            ]);
+            $result = TrialCategoryResult::query()->create([
+                'trial_participant_id' => $participant->id, 'student_vehicle_category_id' => $enrollment->id,
+                'result' => TrialCategoryResult::RESULT_PASSED, 'recorded_by' => $owner->id, 'recorded_at' => now(),
+            ]);
+            TrialResultHistory::query()->create([
+                'trial_category_result_id' => $result->id, 'previous_result' => null,
+                'new_result' => TrialCategoryResult::RESULT_PASSED, 'changed_by' => $owner->id, 'recorded_at' => now(),
+            ]);
+        }
+    }
+
+    public function test_student_deletion_requires_owner_permission_on_every_livewire_action(): void
+    {
+        $owner = $this->makeOwner();
+        $student = $this->makeStudent();
+        $coach = User::factory()->create();
+        $coach->assignRole($this->coachRole);
+
+        Livewire::actingAs($coach)->test(Index::class)->assertForbidden();
+        $this->ownerRole->revokePermissionTo('students.delete');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        Livewire::actingAs($owner)->test(Index::class)
+            ->call('askToDeleteStudent', $student->id)->assertForbidden();
+        Livewire::actingAs($owner)->test(Index::class)
+            ->call('confirmDeleteStudent')->assertForbidden();
+        $this->assertDatabaseHas('students', ['id' => $student->id]);
     }
 
     public function test_coach_cannot_access_student_management_pages(): void

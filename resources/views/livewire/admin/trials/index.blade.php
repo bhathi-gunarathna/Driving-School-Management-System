@@ -68,9 +68,13 @@
                                 </x-ui.badge>
                             </td>
                             <td class="saas-td text-right">
-                                <a href="{{ route('admin.trials.view', $trial) }}" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-blue-100">
-                                    Manage
-                                </a>
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <a href="{{ route('admin.trials.view', $trial) }}" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-[#2563EB] hover:bg-blue-100">View</a>
+                                    @can('trials.manage')
+                                        <button type="button" wire:click="editTrial({{ $trial->id }})" title="Edit trial" aria-label="Edit {{ $trial->trial_number }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Edit</button>
+                                        <button type="button" wire:click="deleteTrial({{ $trial->id }})" wire:confirm="Delete Record? Are you sure you want to delete trial {{ $trial->trial_number }}? This action may affect related information." wire:loading.attr="disabled" title="Delete trial" aria-label="Delete {{ $trial->trial_number }}" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">Delete</button>
+                                    @endcan
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -86,4 +90,19 @@
 
         <div class="border-t border-slate-100 p-5">{{ $trials->links() }}</div>
     </section>
+    @error('deleteTrial') <p role="alert" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ $message }}</p> @enderror
+    @if ($editingId)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="trial-edit-title">
+            <form wire:submit="saveTrial" class="w-full max-w-xl space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
+                <div><h2 id="trial-edit-title" class="text-lg font-bold text-slate-900">Edit Trial</h2><p class="text-sm text-slate-500">Update schedule details. Participant and result history will be kept.</p></div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="text-sm font-medium text-slate-700">Date<input type="date" wire:model="trialDate" class="saas-input mt-1 w-full">@error('trialDate')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-sm font-medium text-slate-700">Reporting time<input type="time" wire:model="reportingTime" class="saas-input mt-1 w-full">@error('reportingTime')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-sm font-medium text-slate-700 sm:col-span-2">Location<input type="text" wire:model="location" maxlength="255" class="saas-input mt-1 w-full">@error('location')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-sm font-medium text-slate-700 sm:col-span-2">Notes<textarea wire:model="notes" rows="3" class="saas-input mt-1 w-full"></textarea>@error('notes')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                </div>
+                <div class="flex justify-end gap-3"><button type="button" wire:click="cancelEdit" class="saas-btn-secondary">Cancel</button><button type="submit" wire:loading.attr="disabled" class="saas-btn-primary disabled:opacity-50">Save changes</button></div>
+            </form>
+        </div>
+    @endif
 </div>

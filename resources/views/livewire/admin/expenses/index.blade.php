@@ -79,9 +79,7 @@
                                     @can('expenses.edit')
                                         <a href="{{ route('admin.expenses.edit', $expense) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Edit</a>
                                     @endcan
-                                    @can('expenses.delete')
-                                        <button type="button" wire:click="deleteExpense({{ $expense->id }})" wire:confirm="Permanently delete this expense? The audit entry will remain." wire:loading.attr="disabled" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer">Delete</button>
-                                    @endcan
+                                    <span class="text-xs text-slate-400" title="Financial history is retained">Recorded</span>
                                 </div>
                             </td>
                         </tr>

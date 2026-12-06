@@ -5,8 +5,6 @@ namespace App\Livewire\Admin\Expenses;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Vehicle;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -28,21 +26,6 @@ class Index extends Component
     public function updatedMethodFilter(): void { $this->resetPage(); }
     public function updatedDateFrom(): void { $this->resetPage(); }
     public function updatedDateTo(): void { $this->resetPage(); }
-
-    public function deleteExpense(int $expenseId): void
-    {
-        $user = auth()->user();
-        abort_unless($user?->hasRole('Owner') && $user->can('expenses.delete'), 403);
-
-        $expense = Expense::query()->findOrFail($expenseId);
-        $path = $expense->receipt_path;
-        DB::transaction(fn () => $expense->delete());
-        if ($path) {
-            Storage::disk('local')->delete($path);
-        }
-
-        session()->flash('success', 'Expense deleted. Its audit entry has been retained.');
-    }
 
     private function authorizeView(): void
     {

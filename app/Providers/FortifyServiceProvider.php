@@ -7,16 +7,21 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
+use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use App\Http\Responses\LoginResponse;
+use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\PasswordResetLinkRequestResponse;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -32,6 +37,10 @@ class FortifyServiceProvider extends ServiceProvider
             LoginResponseContract::class,
             LoginResponse::class
         );
+        $this->app->singleton(
+            LogoutResponseContract::class,
+            LogoutResponse::class
+        );
     }
 
     /**
@@ -39,6 +48,26 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RedirectIfAuthenticated::redirectUsing(function (Request $request): string {
+            $user = $request->user();
+
+            if ($user?->hasRole('Owner') && Route::has('admin.dashboard')) {
+                return route('admin.dashboard');
+            }
+
+            if ($user?->hasRole('Coach') && Route::has('coach.dashboard')) {
+                return route('coach.dashboard');
+            }
+
+            // An authenticated account without a supported dashboard must not
+            // fall back to the root route, which itself leads to /login.
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return route('login');
+        });
+
         Fortify::loginView(fn () => view('auth.login'));
         Fortify::requestPasswordResetLinkView(fn (Request $request) => view('auth.forgot-password', compact('request')));
         Fortify::resetPasswordView(fn (Request $request) => view('auth.reset-password', compact('request')));
