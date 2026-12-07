@@ -33,6 +33,8 @@ use App\Livewire\Coach\Training\Record as RecordTrainingSession;
 use App\Livewire\Admin\Trials\Index as TrialIndex;
 use App\Livewire\Admin\Trials\Create as CreateTrial;
 use App\Livewire\Admin\Trials\View as ViewTrial;
+use App\Livewire\Admin\Trials\Day as TrialDay;
+use App\Livewire\Admin\Exams\Index as WrittenExamIndex;
 use App\Livewire\Coach\Trials\Index as CoachTrialIndex;
 use App\Livewire\Coach\Trials\View as CoachTrialView;
 use App\Livewire\Admin\Dashboard as AdminDashboard;
@@ -274,6 +276,8 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:Owner')->prefix('admin/trials')->name('admin.trials.')->group(function () {
         Route::middleware('permission:trials.manage')->get('/create', CreateTrial::class)->name('create');
+        Route::middleware('permission:trials.view')->get('/day', TrialDay::class)->name('day');
+        Route::middleware('permission:trials.view')->get('/written-exams', WrittenExamIndex::class)->name('written-exams');
         Route::middleware('permission:trials.view')->group(function () {
             Route::get('/', TrialIndex::class)->name('index');
             Route::get('/{trial}', ViewTrial::class)->whereNumber('trial')->name('view');

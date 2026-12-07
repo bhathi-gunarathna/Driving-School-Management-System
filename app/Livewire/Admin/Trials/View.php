@@ -24,7 +24,11 @@ class View extends Component
     public array $enrollmentIds = [];
     public string $participantSearch = '';
     public string $categoryFilter = '';
+    public string $resultFilter = '';
     public array $resultNotes = [];
+    public array $selectedResultStudents = [];
+    public string $resultMessage = '';
+    public string $resultPreview = '';
 
     public function mount(Trial $trial): void
     {
@@ -36,6 +40,7 @@ class View extends Component
     public function updatedStudentId(): void { $this->enrollmentIds = []; }
     public function updatedParticipantSearch(): void { $this->resetPage('participantsPage'); }
     public function updatedCategoryFilter(): void { $this->resetPage('participantsPage'); }
+    public function updatedResultFilter(): void { $this->resetPage('participantsPage'); }
 
     public function addParticipant(): void
     {
@@ -72,6 +77,24 @@ class View extends Component
         session()->flash('success', 'Trial result recorded. Previous result states are retained in the audit history.');
     }
 
+    public function previewResultSms(): void
+    {
+        $owner=auth()->user(); abort_unless($owner?->hasRole('Owner') && $owner->can('trials.manage'),403);
+        $participant=TrialParticipant::with(['student','categoryResults.enrollment.vehicleCategory'])->where('trial_id',$this->trial->id)->firstOrFail();
+        $this->resultMessage=\App\Models\SystemSetting::current()->result_sms_template ?: 'Dear {student_name}, your practical driving trial results: {results}. You may continue training for failed categories. Best wishes, {school_name}.';
+        $this->resultPreview=app(\App\Services\SmsService::class)->render($this->resultMessage,$participant->student,['results'=>$participant->categoryResults->map(fn($r)=>$r->enrollment->vehicleCategory->category_code.': '.strtoupper($r->result))->join(', ')]);
+    }
+
+    public function sendResultSms(): void
+    {
+        $owner=auth()->user(); abort_unless($owner?->hasRole('Owner') && $owner->can('trials.manage'),403);
+        $this->validate(['selectedResultStudents'=>'required|array|min:1','selectedResultStudents.*'=>'integer|distinct','resultMessage'=>'required|string|max:1600']);
+        $settings=\App\Models\SystemSetting::current(); if(!$settings->sms_endpoint || !$settings->sms_api_token) { $this->addError('resultMessage','Configure an SMS gateway before sending.'); return; }
+        $participants=TrialParticipant::with(['student','categoryResults.enrollment.vehicleCategory'])->where('trial_id',$this->trial->id)->whereIn('student_id',$this->selectedResultStudents)->get();
+        foreach($participants as $p) { $statuses=$p->categoryResults->map(fn($r)=>$r->enrollment->vehicleCategory->category_code.': '.strtoupper($r->result))->join(', '); $body=app(\App\Services\SmsService::class)->render($this->resultMessage,$p->student,['results'=>$statuses]); app(\App\Services\SmsService::class)->queue($p->student,$body,'practical-result','practical:'.$this->trial->id.':'.$p->student_id.':'.sha1($body)); }
+        session()->flash('success',$participants->count().' practical result SMS message(s) queued after Owner confirmation.');
+    }
+
     public function render()
     {
         $user = auth()->user();
@@ -79,9 +102,11 @@ class View extends Component
         $participantsQuery = TrialParticipant::query()->where('trial_id', $this->trial->getKey())
             ->with(['student', 'categoryResults' => fn ($q) => $q
                 ->when($this->categoryFilter !== '', fn (Builder $results) => $results->whereHas('enrollment', fn (Builder $enrollment) => $enrollment->where('vehicle_category_id', $this->categoryFilter)))
+                ->when($this->resultFilter !== '', fn (Builder $results) => $results->where('result', $this->resultFilter))
                 ->with(['enrollment.vehicleCategory', 'recordedBy', 'history.changedBy'])])
             ->when(trim($this->participantSearch) !== '', fn (Builder $q) => $q->whereHas('student', fn (Builder $s) => $s->where('full_name', 'like', '%'.trim($this->participantSearch).'%')->orWhere('student_number', 'like', '%'.trim($this->participantSearch).'%')))
             ->when($this->categoryFilter !== '', fn (Builder $q) => $q->whereHas('categoryResults.enrollment', fn (Builder $r) => $r->where('vehicle_category_id', $this->categoryFilter)))
+            ->when($this->resultFilter !== '', fn (Builder $q) => $q->whereHas('categoryResults', fn (Builder $r) => $r->where('result', $this->resultFilter)))
             ->orderBy('id');
         $participants = $participantsQuery->paginate(15, ['*'], 'participantsPage');
 

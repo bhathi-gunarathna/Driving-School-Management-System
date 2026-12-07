@@ -60,7 +60,7 @@
             <p class="mt-4 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">{{ $trial->notes }}</p>
         @endif
 
-        <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 print:hidden">
+        <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3 print:hidden">
             <input type="search" wire:model.live.debounce.300ms="participantSearch" placeholder="Search participants by name or number..." class="saas-input py-2">
             <select wire:model.live="categoryFilter" class="saas-select py-2">
                 <option value="">All vehicle categories</option>
@@ -68,34 +68,20 @@
                     <option value="{{ $category->id }}">{{ $category->category_code }} — {{ $category->category_name }}</option>
                 @endforeach
             </select>
+            <select wire:model.live="resultFilter" class="saas-select py-2"><option value="">All result statuses</option><option value="passed">Passed</option><option value="failed">Failed</option><option value="pending">Pending</option><option value="absent">Absent</option></select>
         </div>
 
-        <div class="mt-5 saas-table-wrap rounded-xl border border-slate-200 print:border-slate-300">
-            <table class="saas-table min-w-[950px]">
-                <thead>
-                    <tr>
-                        <th class="saas-th">Student Number</th>
-                        <th class="saas-th">Student</th>
-                        <th class="saas-th">Contact</th>
-                        <th class="saas-th">NIC</th>
-                        <th class="saas-th">Vehicle Categories</th>
-                        <th class="saas-th print:hidden">Result</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
+        <p class="mt-4 text-xs font-bold uppercase tracking-widest text-slate-400">Trial results · student activity feed</p>
+        <div class="mt-3 space-y-4 print:border-slate-300">
                     @forelse($participants as $participant)
-                        <tr wire:key="trial-participant-{{ $participant->id }}">
-                            <td class="saas-td font-mono text-xs font-bold text-[#172554]">{{ $participant->student->student_number }}</td>
-                            <td class="saas-td font-semibold text-slate-900">{{ $participant->student->full_name }}</td>
-                            <td class="saas-td">{{ $participant->student->contact_number }}</td>
-                            <td class="saas-td">{{ $participant->student->nic_number }}</td>
-                            <td class="saas-td">
-                                <div class="space-y-3">
+                        <article wire:key="trial-participant-{{ $participant->id }}" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+                            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3"><div class="flex items-center gap-3"><input type="checkbox" wire:model="selectedResultStudents" value="{{ $participant->student_id }}" aria-label="Select result notification for {{ $participant->student->full_name }}" class="print:hidden"><div><h3 class="font-bold text-slate-900">{{ $participant->student->full_name }}</h3><p class="mt-1 text-xs text-slate-500">Registration {{ $participant->student->student_number }} · {{ $participant->student->contact_number }}</p></div></div><span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{{ $participant->categoryResults->count() }} categories</span></div>
+                                <div class="grid gap-3 md:grid-cols-2">
                                     @foreach($participant->categoryResults as $categoryResult)
                                         <div class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3">
                                             <div class="flex flex-wrap items-center justify-between gap-2">
                                                 <p class="text-sm font-semibold text-slate-900">{{ $categoryResult->enrollment->vehicleCategory->category_code }} — {{ $categoryResult->enrollment->vehicleCategory->category_name }}</p>
-                                                <x-ui.badge :variant="$categoryResult->result === 'passed' ? 'success' : ($categoryResult->result === 'failed' ? 'danger' : 'warning')" size="xs">
+                                                <x-ui.badge :variant="$categoryResult->result === 'passed' ? 'success' : ($categoryResult->result === 'failed' ? 'danger' : ($categoryResult->result === 'absent' ? 'neutral' : 'warning'))" size="xs">
                                                     {{ str($categoryResult->result)->title() }}
                                                 </x-ui.badge>
                                             </div>
@@ -113,6 +99,8 @@
                                                         <input type="text" wire:model="resultNotes.{{ $categoryResult->id }}" placeholder="Result note (optional)" class="saas-input min-w-0 flex-1 py-1.5 px-3 text-xs">
                                                         <button type="button" wire:click="recordResult({{ $categoryResult->id }}, 'passed')" wire:confirm="Record or correct this result to Passed? The change will be audited." class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer">Passed</button>
                                                         <button type="button" wire:click="recordResult({{ $categoryResult->id }}, 'failed')" wire:confirm="Record or correct this result to Failed? The change will be audited." class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer">Failed</button>
+                                                        <button type="button" wire:click="recordResult({{ $categoryResult->id }}, 'absent')" class="rounded-lg bg-slate-500 px-3 py-1.5 text-xs font-semibold text-white">Absent</button>
+                                                        <button type="button" wire:click="recordResult({{ $categoryResult->id }}, 'pending')" class="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white">Pending</button>
                                                     </div>
                                                 @endif
                                             @endcan
@@ -128,18 +116,13 @@
                                         </div>
                                     @endforeach
                                 </div>
-                            </td>
-                            <td class="saas-td print:hidden">{{ $participant->categoryResults->pluck('result')->map(fn($result) => str($result)->title())->join(', ') }}</td>
-                        </tr>
+                        </article>
                     @empty
-                        <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">No participants match this search.</td>
-                        </tr>
+                        <div class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-500">No participants match this search.</div>
                     @endforelse
-                </tbody>
-            </table>
         </div>
         <div class="mt-4 print:hidden">{{ $participants->links() }}</div>
+        @can('trials.manage')<div class="mt-5 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4 print:hidden md:grid-cols-[1fr_auto]"><textarea wire:model="resultMessage" rows="3" class="saas-input" placeholder="Result notification template. Use {student_name}, {registration_number}, {results}, {school_name}."></textarea><div class="flex flex-col gap-2"><button type="button" wire:click="previewResultSms" class="saas-btn-secondary">Preview result SMS</button><button type="button" wire:click="sendResultSms" wire:confirm="Send practical result SMS to the selected students? Confirm the results are ready to share." class="saas-btn-primary">Send selected ({{ count($selectedResultStudents) }})</button></div>@if($resultPreview)<p class="whitespace-pre-wrap rounded-lg bg-white p-3 text-sm md:col-span-2">{{ $resultPreview }}</p>@endif @error('selectedResultStudents')<p class="text-sm text-red-600 md:col-span-2">{{ $message }}</p>@enderror @error('resultMessage')<p class="text-sm text-red-600 md:col-span-2">{{ $message }}</p>@enderror</div>@endcan
     </section>
 
     @can('trials.manage')

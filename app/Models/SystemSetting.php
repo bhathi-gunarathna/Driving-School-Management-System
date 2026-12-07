@@ -12,7 +12,10 @@ class SystemSetting extends Model
     protected $fillable = [
         'school_name', 'logo_path', 'address', 'contact_number', 'email', 'website',
         'timezone', 'currency', 'date_format', 'receipt_prefix', 'student_number_prefix',
+        'sms_provider', 'sms_endpoint', 'sms_api_token', 'sms_sender', 'trial_sms_template', 'result_sms_template', 'written_exam_pass_mark',
     ];
+
+    protected function casts(): array { return ['sms_api_token' => 'encrypted', 'written_exam_pass_mark' => 'decimal:2']; }
 
     public static function current(): self
     {

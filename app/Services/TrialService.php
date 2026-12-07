@@ -121,20 +121,22 @@ class TrialService
             $trial = Trial::query()->lockForUpdate()->findOrFail($item->participant->trial_id);
             abort_if($trial->status === Trial::STATUS_CANCELLED, 403, 'Results cannot be recorded for a cancelled trial.');
             abort_if($trial->trial_date->isFuture(), 403, 'Results can only be recorded on or after the trial date.');
-            if (! in_array($result, [TrialCategoryResult::RESULT_PASSED, TrialCategoryResult::RESULT_FAILED], true)) {
-                throw ValidationException::withMessages(['result' => 'Select Passed or Failed.']);
+            if (! in_array($result, [TrialCategoryResult::RESULT_PASSED, TrialCategoryResult::RESULT_FAILED, TrialCategoryResult::RESULT_PENDING, TrialCategoryResult::RESULT_ABSENT], true)) {
+                throw ValidationException::withMessages(['result' => 'Select Passed, Failed, Pending, or Absent.']);
             }
 
             $now = now();
             TrialResultHistory::create([
                 'trial_category_result_id' => $item->getKey(),
                 'previous_result' => $item->result,
+                'previous_notes' => $item->notes,
                 'new_result' => $result,
                 'notes' => $notes,
                 'changed_by' => $actor->getKey(),
+                'examiner_id' => $actor->getKey(),
                 'recorded_at' => $now,
             ]);
-            $item->update(['result' => $result, 'notes' => $notes, 'recorded_by' => $actor->getKey(), 'recorded_at' => $now]);
+            $item->update(['result' => $result, 'notes' => $notes, 'recorded_by' => $actor->getKey(), 'examiner_id' => $actor->getKey(), 'recorded_at' => $now, 'result_date' => $now->toDateString()]);
             app(SchoolNotificationService::class)->notifyTrialResult($item, $actor);
         });
     }

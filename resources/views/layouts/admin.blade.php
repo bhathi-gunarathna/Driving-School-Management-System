@@ -196,6 +196,8 @@
                                 </svg>
                                 <span>Trial Management</span>
                             </a>
+                            <a href="{{ route('admin.trials.day') }}" class="sidebar-link pl-10 {{ request()->routeIs('admin.trials.day') ? 'sidebar-active' : '' }}"><span>Trial Day Dashboard</span></a>
+                            <a href="{{ route('admin.trials.written-exams') }}" class="sidebar-link pl-10 {{ request()->routeIs('admin.trials.written-exams') ? 'sidebar-active' : '' }}"><span>Written Examinations</span></a>
                         @endcan
                     </div>
                 </div>

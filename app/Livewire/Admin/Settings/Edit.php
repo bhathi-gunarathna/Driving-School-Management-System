@@ -24,15 +24,25 @@ class Edit extends Component
     public string $date_format = 'd M Y';
     public string $receipt_prefix = 'DS-RCPT';
     public string $student_number_prefix = 'DS';
+    public string $sms_provider = '';
+    public string $sms_endpoint = '';
+    public string $sms_api_token = '';
+    public string $sms_sender = '';
+    public string $trial_sms_template = '';
+    public string $result_sms_template = '';
+    public string $written_exam_pass_mark = '';
+    public string $sms_test_phone = '';
     public ?TemporaryUploadedFile $logo = null;
 
     public function mount(): void
     {
         $this->authorizeSettings();
         $settings = SystemSetting::current();
-        foreach (['school_name', 'address', 'contact_number', 'email', 'website', 'timezone', 'currency', 'date_format', 'receipt_prefix', 'student_number_prefix'] as $field) {
+        foreach (['school_name', 'address', 'contact_number', 'email', 'website', 'timezone', 'currency', 'date_format', 'receipt_prefix', 'student_number_prefix', 'sms_provider', 'sms_endpoint', 'sms_sender', 'trial_sms_template', 'result_sms_template', 'written_exam_pass_mark'] as $field) {
             $this->{$field} = (string) ($settings->{$field} ?? '');
         }
+        // Keep the decrypted credential out of Livewire's client-side state.
+        $this->sms_api_token = '';
     }
 
     private function authorizeSettings(): void
@@ -55,6 +65,13 @@ class Edit extends Component
             'receipt_prefix' => ['required', 'alpha_dash', 'max:30'],
             'student_number_prefix' => ['required', 'alpha_dash', 'max:20'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'sms_provider' => ['nullable', 'string', 'max:40'],
+            'sms_endpoint' => ['nullable', 'url', 'max:500'],
+            'sms_api_token' => ['nullable', 'string', 'max:4000'],
+            'sms_sender' => ['nullable', 'string', 'max:40'],
+            'trial_sms_template' => ['nullable', 'string', 'max:1600'],
+            'result_sms_template' => ['nullable', 'string', 'max:1600'],
+            'written_exam_pass_mark' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
@@ -62,6 +79,7 @@ class Edit extends Component
     {
         $this->authorizeSettings();
         $data = $this->validate();
+        if ($data['sms_api_token'] === '') unset($data['sms_api_token']);
         $uploadedPath = null;
         if ($this->logo) {
             $uploadedPath = $this->logo->store('school/logo', 'public');
@@ -93,6 +111,27 @@ class Edit extends Component
 
         session()->flash('success', 'System settings have been updated.');
         $this->redirectRoute('admin.settings.edit');
+    }
+
+    public function testSms(): void
+    {
+        $this->authorizeSettings();
+        $this->validate(['sms_test_phone' => ['required', 'string', 'max:30']]);
+        $settings = SystemSetting::current();
+        if (! $settings->sms_endpoint || ! $settings->sms_api_token) {
+            $this->addError('sms_test_phone', 'Save a provider endpoint and API token first.');
+            return;
+        }
+        try {
+            $response = \Illuminate\Support\Facades\Http::withToken($settings->sms_api_token)->timeout(20)->post($settings->sms_endpoint, [
+                'to' => $this->sms_test_phone, 'message' => 'SMS gateway test from '.($settings->school_name ?: config('app.name')), 'sender' => $settings->sms_sender,
+            ]);
+            if (! $response->successful()) throw new \RuntimeException('Gateway returned HTTP '.$response->status());
+            session()->flash('success', 'Test request accepted by the SMS gateway. Check the destination phone and provider delivery report.');
+        } catch (\Throwable $exception) {
+            report($exception);
+            $this->addError('sms_test_phone', 'Gateway request failed: '.$exception->getMessage());
+        }
     }
 
     private function generateFaviconFromLogo(string $logoPath): void
